@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shree Ashoka | Admin Dashboard</title>
+<meta name="theme-color" content="#173f35">
+<style>
+:root{--green:#173f35;--gold:#b58a32;--cream:#faf8f2}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:#202522;font-family:Arial,sans-serif}header{background:linear-gradient(130deg,#102c26,#235747);color:#fff;padding:20px;text-align:center;border-bottom:4px solid var(--gold)}header h1{margin:0;font-size:24px}header p{margin:7px 0 0;color:#f5d88a}.wrap{max-width:1100px;margin:20px auto;padding:0 14px}.panel,.order{background:#fff;border:1px solid #e4dfd2;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px #0000000a}.login{max-width:420px;margin:40px auto}.field{display:block;margin:12px 0}.field input{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}.btn{border:0;border-radius:8px;background:var(--green);color:#fff;padding:11px 15px;font-weight:bold;cursor:pointer}.btn.gold{background:var(--gold);color:#1b211e}.btn:disabled{opacity:.55}.top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.stat{background:#fff;border:1px solid #e4dfd2;border-radius:10px;padding:14px}.stat b{display:block;font-size:22px;color:var(--green);margin-top:6px}.orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.order h3{margin:0 0 8px;color:var(--green)}.muted{color:#666;font-size:13px}.items{padding:10px;background:#faf8f2;border-radius:8px;margin:10px 0;line-height:1.7}.order select{padding:10px;border:1px solid #ccc;border-radius:8px;max-width:100%;margin-right:6px}.badge{display:inline-block;padding:5px 9px;border-radius:20px;background:#fff2cf;color:#684b0b;font-size:12px;font-weight:bold}.hidden{display:none}.error{color:#a32626}.empty{text-align:center;padding:30px;color:#666}footer{text-align:center;padding:20px;color:#666;font-size:12px}@media(max-width:550px){.orders{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>SHREE ASHOKA PURE VEG RESTAURANT</h1><p>Live Home Delivery Admin Dashboard</p></header>
+<main class="wrap">
+<section id="loginPanel" class="panel login">
+<h2>Admin Login</h2><p class="muted">फक्त अधिकृत Admin ई-मेल आणि पासवर्ड वापरा.</p>
+<label class="field">Email<input id="email" type="email" autocomplete="username" placeholder="Admin email"></label>
+<label class="field">Password<input id="password" type="password" autocomplete="current-password" placeholder="Password"></label>
+<button class="btn" id="loginBtn">Login</button><p id="loginError" class="error"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="top panel"><div><b id="welcome">Admin Dashboard</b><div class="muted">नवीन ऑर्डर आल्यावर आवाजाची सूचना मिळेल. ब्राउझरचा आवाज सुरू ठेवण्यासाठी पहिल्यांदा Sound Enable दाबा.</div></div><div><button class="btn gold" id="soundBtn">Enable Sound 🔔</button> <button class="btn" id="logoutBtn">Logout</button></div></div>
+<div class="stats"><div class="stat">आजच्या ऑर्डर<b id="todayCount">0</b></div><div class="stat">आजची विक्री<b id="todaySales">₹0</b></div><div class="stat">नवीन ऑर्डर<b id="newCount">0</b></div><div class="stat">एकूण ऑर्डर<b id="allCount">0</b></div></div>
+<div class="top" style="margin:12px 0"><h2 style="margin:0">ऑर्डर्स</h2><select id="filter"><option value="All">सर्व ऑर्डर</option><option>New Order</option><option>Preparing</option><option>Ready</option><option>Out for Delivery</option><option>Delivered</option><option>Cancelled</option></select></div>
+<div id="orders" class="orders"><div class="empty">ऑर्डर लोड होत आहेत…</div></div>
+</section>
+</main>
+<footer>Developed by RK Vision · 72189 03030</footer>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig={
+ apiKey:"AIzaSyChIdQ8jWO9BFmB5KBBn50YepzHfSPl1aY",
+ authDomain:"shree-ashoka.firebaseapp.com",
+ databaseURL:"https://shree-ashoka-default-rtdb.asia-southeast1.firebasedatabase.app",
+ projectId:"shree-ashoka",
+ storageBucket:"shree-ashoka.firebasestorage.app",
+ messagingSenderId:"1055598043698",
+ appId:"1:1055598043698:web:5b50d9eda5dbbd776ad22b",
+ measurementId:"G-L5W3Q7E718"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.database();
+const ADMIN_UID='0F5O6COF5cZNBmSCnFJkNclj4C02';
+let ordersRef=null, allOrders={}, initialLoad=true, soundEnabled=false, audioCtx=null;
+const $=id=>document.getElementById(id);
+const money=n=>'₹'+Math.ceil(Number(n||0)).toLocaleString('en-IN');
+$('loginBtn').addEventListener('click',async()=>{
+ $('loginError').textContent='';
+ try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value)}catch(e){$('loginError').textContent='Login झाले नाही: '+e.message}
+});
+$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
+$('logoutBtn').addEventListener('click',()=>auth.signOut());
+$('soundBtn').addEventListener('click',async()=>{
+ try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();soundEnabled=true;$('soundBtn').textContent='Sound Enabled ✓';beep();}catch(e){alert('या ब्राउझरमध्ये आवाज सुरू करता आला नाही.')} 
+});
+$('filter').addEventListener('change',renderOrders);
+function beep(){if(!soundEnabled||!audioCtx)return;const start=audioCtx.currentTime;for(let i=0;i<3;i++){const t=start+i*.32;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.connect(gain);gain.connect(audioCtx.destination);osc.frequency.value=880;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.18,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.20);osc.start(t);osc.stop(t+.22)}}
+function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function formatDate(ts){return ts?new Date(ts).toLocaleString('en-IN'):'Time unavailable'}
+function attachOrders(){
+ if(ordersRef)ordersRef.off();
+ ordersRef=db.ref('orders');
+ ordersRef.on('value',snap=>{
+  const fresh=snap.val()||{};
+  if(!initialLoad){const added=Object.keys(fresh).some(id=>!Object.prototype.hasOwnProperty.call(allOrders,id));if(added){beep();if('Notification'in window&&Notification.permission==='granted')new Notification('Shree Ashoka: नवीन ऑर्डर आली आहे!')}}
+  allOrders=fresh;initialLoad=false;renderOrders();
+ },err=>{$('orders').innerHTML='<div class="panel error">डेटा वाचता आला नाही: '+escapeHtml(err.message)+'</div>'});
+}
+function renderOrders(){
+ const list=Object.entries(allOrders).map(([id,o])=>({id,...o})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ const today=new Date();today.setHours(0,0,0,0);const todays=list.filter(o=>o.createdAt&&o.createdAt>=today.getTime());
+ $('todayCount').textContent=todays.length;$('todaySales').textContent=money(todays.filter(o=>o.status!=='Cancelled').reduce((s,o)=>s+Number(o.total||0),0));$('newCount').textContent=list.filter(o=>o.status==='New Order').length;$('allCount').textContent=list.length;
+ const filter=$('filter').value;const shown=list.filter(o=>filter==='All'||o.status===filter);
+ if(!shown.length){$('orders').innerHTML='<div class="panel empty">या फिल्टरमध्ये ऑर्डर नाहीत.</div>';return}
+ $('orders').innerHTML=shown.map(o=>{
+  const items=Array.isArray(o.items)?o.items:[];
+  const itemHtml=items.map(x=>`${escapeHtml(x.name)} × ${Number(x.qty||0)}${x.note?' — '+escapeHtml(x.note):''} = ${money(Number(x.price||0)*Number(x.qty||0))}`).join('<br>');
+  return `<article class="order"><div class="top"><h3>${escapeHtml(o.customerName||'Customer')}</h3><span class="badge">${escapeHtml(o.status||'New Order')}</span></div><div class="muted">${escapeHtml(formatDate(o.createdAt))} · ID: ${escapeHtml(o.id)}</div><p><b>मोबाईल:</b> <a href="tel:${escapeHtml(o.phone||'')}">${escapeHtml(o.phone||'')}</a><br><b>पत्ता:</b> ${escapeHtml(o.address||'')}<br><b>एरिया:</b> ${escapeHtml(o.area||'')}<br><b>पेमेंट:</b> ${escapeHtml(o.payment||'')}</p><div class="items">${itemHtml||'Items unavailable'}</div><p>Subtotal: ${money(o.subtotal)} · CGST: ${money(o.cgst)} · SGST: ${money(o.sgst)}<br><b>एकूण: ${money(o.total)}</b></p><label class="muted">ऑर्डर स्टेटस </label><select data-status-id="${escapeHtml(o.id)}"><option ${o.status==='New Order'?'selected':''}>New Order</option><option ${o.status==='Preparing'?'selected':''}>Preparing</option><option ${o.status==='Ready'?'selected':''}>Ready</option><option ${o.status==='Out for Delivery'?'selected':''}>Out for Delivery</option><option ${o.status==='Delivered'?'selected':''}>Delivered</option><option ${o.status==='Cancelled'?'selected':''}>Cancelled</option></select><button class="btn gold" data-update-id="${escapeHtml(o.id)}">Update</button></article>`;
+ }).join('');
+ document.querySelectorAll('[data-update-id]').forEach(btn=>btn.addEventListener('click',async()=>{
+  const id=btn.getAttribute('data-update-id');const select=document.querySelector(`[data-status-id="${CSS.escape(id)}"]`);btn.disabled=true;
+  try{await Promise.all([db.ref('orders/'+id).update({status:select.value,updatedAt:firebase.database.ServerValue.TIMESTAMP}),db.ref('tracking/'+id).update({status:select.value,updatedAt:firebase.database.ServerValue.TIMESTAMP})]);btn.textContent='Updated ✓';setTimeout(()=>{btn.textContent='Update';btn.disabled=false},1000)}catch(e){alert('Status update झाला नाही: '+e.message);btn.disabled=false}
+ }));
+}
+auth.onAuthStateChanged(user=>{
+ if(user){
+  if(user.uid!==ADMIN_UID){auth.signOut();$('loginError').textContent='या खात्याला Admin परवानगी नाही.';return}
+  $('loginPanel').classList.add('hidden');$('dashboard').classList.remove('hidden');$('welcome').textContent='Welcome, '+(user.email||'Admin');
+  if('Notification'in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+  initialLoad=true;attachOrders();
+ }else{
+  if(ordersRef){ordersRef.off();ordersRef=null}allOrders={};$('dashboard').classList.add('hidden');$('loginPanel').classList.remove('hidden');
+ }
+});
+</script>
+</body>
+</html>
